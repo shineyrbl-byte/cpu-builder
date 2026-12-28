@@ -1,0 +1,6 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import * as L from './logic.js';
+const rng = (s) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+test('the right wires solve every level, and an empty plan solves none', () => { L.LEVELS.forEach((v, k) => { const r = L.check(k, v.op === 'FETCH' ? L.FETCH : L.KEY[v.op]); assert.ok(r.ok, `${v.name}: ${r.why}`); const e = L.check(k, []); assert.ok(!e.ok && e.why.length > 5, v.name); }); });
+test('many random plans, no crash, few winners', () => { const r = rng(7), O = Object.keys(L.OUT), I = Object.keys(L.IN); let w = 0; for (let i = 0; i < 3000; i++) { const k = i % 8, s = Array.from({ length: 1 + Math.floor(r() * 3) }, () => ({ out: O[Math.floor(r() * 5)], in: [I[Math.floor(r() * 7)]], inc: r() < 0.2, sub: r() < 0.2 })); w += L.check(k, s).ok; } assert.ok(w < 150, w + ''); });
+test('a longer program: 3 times 4', () => { const m = L.boot(['LOAD 12', 'ADD 10', 'STORE 12', 'LOAD 11', 'SUB 13', 'STORE 11', 'JZERO 8', 'JUMP 0', 'LOAD 12', 'SHOW', 4, 3, 0, 1], { ...L.KEY, FETCH: L.FETCH }); m.ram[14] = { op: 'HALT', n: 0 }; for (let i = 0; i < 390 && !m.out.length; i++) L.tick(m); assert.deepEqual(m.out, [12]); });
